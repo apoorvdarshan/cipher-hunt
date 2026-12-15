@@ -13,6 +13,15 @@ Tools for trying to read unsolved historical ciphers from the
   1480-1780. Text is reduced to 24 letters (I/J and U/V merged, no spaces).
 - `src/synth.py`, `src/bench.py`, `src/check.py`: synthetic ciphers with known
   answers, for testing.
+- `src/transcription.py`: parses DECODE transcription files: cipher symbols,
+  `<PLAINTEXT>` answers and `<CLEARTEXT>` passages, and the ways numbers are
+  written ("2 0 8 . 6 3", "4 5 2  1 9 0 7", "12.305.77,").
+- `src/eval_decode.py`: runs `hsolve` on solved DECODE ciphers whose
+  transcriptions carry the answer inline and scores the output against it.
+- `src/digits.py`: checks for digit ciphers (one- and two-digit codes with no
+  separators) against the inline answers.
+- `src/pallotto.py`: reads the nuncio Pallotto's letters (BAV Barb.lat 6956 and
+  6960, 1628-1629) with the key Biermann and Bosback recovered in 2018.
 - `src/decode.py`: DECODE client. Logs in with a DECODE account (read from
   Bitwarden), lists documents and downloads transcriptions, keys and deciphered
   texts one at a time. New accounts can't open documents until the DECODE team
@@ -37,6 +46,21 @@ python3 -I src/decode.py fetch --bw-item <bitwarden item id> --categories transc
 
 A cipher file is whitespace-separated symbol ids (0..k-1); `-1` marks a symbol
 to skip, such as a code that stands for a whole word.
+
+## DECODE results (December 2026)
+
+- Of 266 solved or partly solved records whose transcriptions include the
+  answer, 102 are code books (two or more letters per code), 125 are digit
+  streams without separators, 21 are in between, and 18 looked like letter
+  ciphers. `hsolve` read none of the 18 correctly; the ones checked were code
+  books or mixed systems once their number formats were parsed.
+- The 2018 Pallotto key reads 87 of the 88 Pallotto letters that DECODE lists
+  as unsolved (85-97% of codes known). Others published these readings in
+  2026, and the 1629 contents were printed in 1897; DECODE's status is out of
+  date.
+- Other projects are working through DECODE's unsolved list (for example
+  https://dbourdeau.github.io/cyphersolver/writeups.html), so check them
+  before calling a result new.
 
 ## Synthetic results (December 2026)
 
