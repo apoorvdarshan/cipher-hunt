@@ -22,6 +22,8 @@ Tools for trying to read unsolved historical ciphers from the
   separators) against the inline answers.
 - `src/pallotto.py`: reads the nuncio Pallotto's letters (BAV Barb.lat 6956 and
   6960, 1628-1629) with the key Biermann and Bosback recovered in 2018.
+- `src/decode_images.py`: indexes DECODE's images (the image list cannot be
+  filtered by record) and downloads the photos of chosen records.
 - `src/decode.py`: DECODE client. Logs in with a DECODE account (read from
   Bitwarden), lists documents and downloads transcriptions, keys and deciphered
   texts one at a time. New accounts can't open documents until the DECODE team
