@@ -4,7 +4,8 @@
 Logs in with the account stored in Bitwarden (never printed) through the PHPMaker
 API (POST api/login returns a JWT that lasts 10 minutes), lists documents with
 api/list/Documents, and downloads each file through the URL that api/view/Documents/ID
-returns. Requests are sequential with a pause between them.
+returns. Requests are sequential with a pause between them, also across processes (a file lock
+in data/decode/.fetch.lock), so several agents can fetch without hitting the server at once.
 
 Files go to data/decode/docs/<record_id>/<doc_id>__<name>, with metadata in
 data/decode/docs/index.json. DECODE's terms: research use only; the material may not
@@ -15,6 +16,7 @@ DECODE and the archival shelfmarks in publications. data/ stays out of git.
   python3 -I src/decode.py fetch --bw-item ID [--groups nonDecrypted,...] [--categories transc] [--docs 1,2] [--limit N]
 """
 import argparse
+import fcntl
 import json
 import re
 import subprocess
@@ -28,6 +30,7 @@ from pathlib import Path
 BASE = "https://de-crypt.org/decrypt-web/"
 UA = "cipher-hunt research client (historical cryptology)"
 DATA = Path(__file__).resolve().parent.parent / "data" / "decode"
+LOCK = DATA / ".fetch.lock"  # shared by every process, so requests stay one at a time
 
 
 class Client:
@@ -39,14 +42,26 @@ class Client:
         self.last = 0.0
 
     def _open(self, req):
-        wait = self.pause - (time.time() - self.last)
-        if wait > 0:
-            time.sleep(wait)
-        try:
-            with urllib.request.urlopen(req, timeout=120) as r:
-                return r.read()
-        finally:
-            self.last = time.time()
+        DATA.mkdir(parents=True, exist_ok=True)
+        with open(LOCK, "a+") as lf:
+            fcntl.flock(lf, fcntl.LOCK_EX)  # several agents may run this at once
+            lf.seek(0)
+            try:
+                last = float(lf.read().strip() or 0)
+            except ValueError:
+                last = 0.0
+            wait = self.pause - (time.time() - max(last, self.last))
+            if wait > 0:
+                time.sleep(wait)
+            try:
+                with urllib.request.urlopen(req, timeout=120) as r:
+                    return r.read()
+            finally:
+                self.last = time.time()
+                lf.seek(0)
+                lf.truncate()
+                lf.write(str(self.last))
+                lf.flush()
 
     def login(self):
         out = subprocess.run(["bw", "get", "item", self.bw_item], capture_output=True, text=True, check=True).stdout
