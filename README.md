@@ -1,7 +1,40 @@
 # cipher-hunt
 
-Tools for trying to read unsolved historical ciphers from the
-[DECODE database](https://de-crypt.org/decrypt-web/RecordsList) (DECRYPT project).
+Can you recover a message when several numbers stand for the same letter?
+**hsolve** tries different keys and scores the resulting text by how often
+sequences of five letters occur in the target language.
+
+## Try a dispatch
+
+With [Rust and Cargo](https://rustup.rs/), [uv](https://docs.astral.sh/uv/) and Git installed:
+
+```sh
+git clone https://github.com/apoorvdarshan/cipher-hunt.git
+cd cipher-hunt
+cargo build --release --locked --manifest-path solver/Cargo.toml
+uv run --with numpy -- python src/demo.py
+```
+
+The demo invents short dispatches, sets aside every fifth one, then trains
+on the rest. It enciphers 320 letters from the reserved messages and compares
+the solver's best guess with the original. Example run (prefixes only):
+
+```text
+Symbols:   1 17 5 0 6 14 17 12 8 3 1 7 16 9 14 4
+Recovered: SENDTHEMAPSTOTHECOASTATNOONSENDTHEMAPSTOTHESTONEGATEATTENSENDTHE
+Expected:  SENDTHEMAPSTOTHECOASTATNOONSENDTHEMAPSTOTHESTONEGATEATTENSENDTHE
+Matched:   320/320 letters
+```
+
+Read the opening as **“Send the maps to the coast at noon.”** The two E’s
+in SEND THE have different symbols (17 and 14). This deliberately small
+vocabulary makes a useful sanity check. Historical ciphers can also encode
+whole words, omit spaces or insert meaningless symbols.
+
+The demo uses temporary files and needs no archive account or book downloads.
+The score is a match count for this example only.
+
+## Research tools
 
 - `solver/`: `hsolve`, a homophonic substitution solver in Rust. Simulated
   annealing over symbol-to-letter keys, scored with 5-gram letter statistics
@@ -25,7 +58,7 @@ Tools for trying to read unsolved historical ciphers from the
 - `src/decode_images.py`: indexes DECODE's images (the image list cannot be
   filtered by record) and downloads the photos of chosen records. Same account,
   pacing and terms as `src/decode.py`.
-- `src/decode.py`: DECODE client. Logs in with a DECODE account (read from
+- `src/decode.py`: [DECODE](https://de-crypt.org/decrypt-web/RecordsList) client. Logs in with a DECODE account (read from
   Bitwarden), lists documents and downloads transcriptions, keys and deciphered
   texts one at a time. New accounts can't open documents until the DECODE team
   grants access. DECODE's terms: research use only; the material may not be
@@ -35,20 +68,42 @@ Tools for trying to read unsolved historical ciphers from the
 Data (books, models, DECODE files, results) lives in `data/`, which is not
 committed.
 
-## Build and run
+## Train on books
+
+Save the [Project Gutenberg catalog](https://www.gutenberg.org/cache/epub/feeds/pg_catalog.csv)
+as `data/catalog/pg_catalog.csv` first. These commands download books and
+build local models. The demo above skips this step.
 
 ```sh
-cargo build --release --manifest-path solver/Cargo.toml
 python3 src/pick_books.py data/catalog/pg_catalog.csv data/catalog/picked.json
 bash src/fetch_books.sh data/catalog/picked.json data/corpora
 uv run --with numpy -- python src/build_lm.py data/corpora data/lm
-solver/target/release/hsolve --lm data/lm/fr.nglm --cipher my.cipher --restarts 20 --iters 1000000
-python3 -I src/decode.py list --bw-item <bitwarden item id>
-python3 -I src/decode.py fetch --bw-item <bitwarden item id> --categories transc
 ```
 
-A cipher file is whitespace-separated symbol ids (0..k-1); `-1` marks a symbol
-to skip, such as a code that stands for a whole word.
+## Solve your own cipher
+
+A cipher file is whitespace-separated symbol IDs (0 to k−1). Use `-1` to
+skip a symbol, such as a code for a whole word. With a French model:
+
+```sh
+solver/target/release/hsolve --lm data/lm/fr.nglm --cipher my.cipher --restarts 20 --iters 1000000
+```
+
+Look for `best.plaintext` in the JSON output. Compare the `agree` values
+across runs before trusting the reading. Agreement alone cannot verify a key.
+
+<details>
+<summary>Optional: fetch research material with authorized DECODE access</summary>
+
+Use a Bitwarden item containing your DECODE login. Keep credentials and
+research files local. Review the access terms above before downloading.
+
+```sh
+python3 -I src/decode.py list --bw-item "$DECODE_ITEM_ID"
+python3 -I src/decode.py fetch --bw-item "$DECODE_ITEM_ID" --categories transc
+```
+
+</details>
 
 ## DECODE results (December 2026)
 
@@ -63,7 +118,10 @@ to skip, such as a code that stands for a whole word.
   date.
 - Other projects are working through DECODE's unsolved list (for example
   https://cyphersolver.com/writeups.html), so check them
-  before calling a result new.
+  before calling a result new. Also check [Cryptiana](https://cryptiana.web.fc2.com/code/unsolved.htm)
+  and Zenodo. For example, Mark Vladimir Prizmic published
+  [readings of R2180, R2181 and R2182](https://doi.org/10.5281/zenodo.25113297)
+  on 12 December 2026.
 
 ## Synthetic results (December 2026)
 
