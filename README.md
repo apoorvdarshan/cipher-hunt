@@ -23,7 +23,8 @@ Tools for trying to read unsolved historical ciphers from the
 - `src/pallotto.py`: reads the nuncio Pallotto's letters (BAV Barb.lat 6956 and
   6960, 1628-1629) with the key Biermann and Bosback recovered in 2018.
 - `src/decode_images.py`: indexes DECODE's images (the image list cannot be
-  filtered by record) and downloads the photos of chosen records.
+  filtered by record) and downloads the photos of chosen records. Same account,
+  pacing and terms as `src/decode.py`.
 - `src/decode.py`: DECODE client. Logs in with a DECODE account (read from
   Bitwarden), lists documents and downloads transcriptions, keys and deciphered
   texts one at a time. New accounts can't open documents until the DECODE team
@@ -61,7 +62,7 @@ to skip, such as a code that stands for a whole word.
   2026, and the 1629 contents were printed in 1897; DECODE's status is out of
   date.
 - Other projects are working through DECODE's unsolved list (for example
-  https://dbourdeau.github.io/cyphersolver/writeups.html), so check them
+  https://cyphersolver.com/writeups.html), so check them
   before calling a result new.
 
 ## Synthetic results (December 2026)
@@ -72,3 +73,8 @@ replaced by codes, German 400 / 60, Dutch 500 / 70). Below that it often fails
 (Italian 400 / 80, French 600 / 120 with 8% codes), and Latin is weaker because
 its training text is smaller. The score alone does not identify the language;
 agreement between restarts is the more reliable signal.
+
+## License
+
+MIT (see `LICENSE`). This covers the code only; DECODE's material and the
+manuscripts it reproduces are under their own terms (see `src/decode.py` above).

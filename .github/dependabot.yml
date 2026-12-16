@@ -1,0 +1,13 @@
+# Dependabot version updates. Security alerts and security updates are switched on in
+# the repository settings. The solver has no third-party crates yet; this entry keeps
+# any that are added up to date. The Python scripts name their packages on the uv
+# command line, so there is no Python dependency file to watch.
+version: 2
+updates:
+  - package-ecosystem: cargo
+    directory: /solver
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Asia/Kolkata
