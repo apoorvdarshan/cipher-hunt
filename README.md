@@ -1,18 +1,106 @@
 # cipher-hunt
 
-Tools for trying to read unsolved historical ciphers from the
-[DECODE database](https://de-crypt.org/decrypt-web/RecordsList) (DECRYPT project).
+Can a historical cipher be read by assigning one letter to each symbol?
+**[hsolve](solver/src/main.rs)** searches for that kind of key, allowing several
+symbols to stand for the same letter (homophonic substitution). The Python
+tools help test the answer against known texts and investigate manuscripts in
+the [DECODE database](https://de-crypt.org/decrypt-web/RecordsList) (DECRYPT project).
 
-- `solver/`: `hsolve`, a homophonic substitution solver in Rust. Simulated
-  annealing over symbol-to-letter keys, scored with 5-gram letter statistics
-  plus an entropy term. Runs many independent restarts; when they agree on the
-  same plaintext, that is the main sign of a real solution.
-- `src/pick_books.py`, `src/fetch_books.sh`, `src/build_lm.py`: build 5-gram
-  models for French, Spanish, Italian, Latin, German, English, Dutch and
-  Portuguese from public-domain Project Gutenberg books by authors born
-  1480-1780. Text is reduced to 24 letters (I/J and U/V merged, no spaces).
-- `src/synth.py`, `src/bench.py`, `src/check.py`: synthetic ciphers with known
-  answers, for testing.
+The distinction matters: a code for a whole word breaks the solver's assumption.
+In the [DECODE study](#decode-results-december-2026), none of the 18 apparent
+letter ciphers yielded a correct solution. You can try the solver on a cipher
+with a known answer without a DECODE account.
+
+## Try a known answer
+
+From the repository root, use Rust with Cargo, Python 3, uv, Bash and curl.
+This example downloads one English book (Project Gutenberg #1342, *Pride and
+Prejudice*) and reserves its last 5% for testing. All generated files stay
+under the ignored `data/` and `solver/target/` directories.
+
+```sh
+cargo build --release --manifest-path solver/Cargo.toml
+mkdir -p data/demo
+printf '%s\n' '{"en":[{"id":1342}]}' > data/demo/books.json
+bash src/fetch_books.sh data/demo/books.json data/demo/corpora
+uv run --with numpy -- python src/build_lm.py data/demo/corpora data/demo/lm
+```
+
+Generate a 500-letter message with 60 available symbols and random seed 42.
+Give the solver only the model and ciphertext, then check its answer:
+
+```sh
+python3 src/synth.py data/demo/lm/en.heldout.txt 500 60 42 data/demo/sample
+solver/target/release/hsolve --lm data/demo/lm/en.nglm \
+  --cipher data/demo/sample.cipher --restarts 20 --iters 1000000 \
+  --out data/demo/result.json
+python3 src/check.py data/demo/sample.truth data/demo/result.json
+```
+
+| Check output | How to read it |
+| --- | --- |
+| `accuracy` | Fraction of letters matching the hidden answer. |
+| `ngram` | How well the best reading fits the model's five-letter sequences. |
+| `restarts-agree` | Fraction of letters matching the best reading in each of the top runs. The first value compares the winner to itself, so look at the others. |
+
+Each restart uses simulated annealing to search symbol-to-letter keys,
+scoring five-letter sequences plus a letter entropy term. For an unknown
+message, agreement across independent runs is more useful than a high score
+alone. It still takes historical evidence to confirm a reading.
+
+## Try your own ciphertext
+
+Assign each distinct symbol an integer from 0 to `k-1` and separate IDs
+with whitespace. Use `-1` to skip a symbol such as a known word code.
+For example, `0 1 2 0 -1 3` repeats the first symbol in position four and
+leaves a gap in position five. The solver renders that gap as `?`.
+
+```sh
+solver/target/release/hsolve --lm data/demo/lm/en.nglm --cipher my.cipher --restarts 20 --iters 1000000
+```
+
+Without `--out`, the solver prints JSON. Read `best.plaintext` for the
+candidate message and `best.key` for the letter assigned to each symbol ID.
+
+### Build the historical language models
+
+Save the Project Gutenberg CSV catalog as `data/catalog/pg_catalog.csv`
+(create the directory first). The picker selects up to 14 public-domain
+books per language by authors born in 1480–1780, with at most two per author.
+The downloader spaces requests one second apart. Check for `MISSING` books
+before training.
+
+```sh
+python3 src/pick_books.py data/catalog/pg_catalog.csv data/catalog/picked.json
+bash src/fetch_books.sh data/catalog/picked.json data/corpora
+uv run --with numpy -- python src/build_lm.py data/corpora data/lm
+```
+
+Choose the model by language, for example `--lm data/lm/fr.nglm` for French.
+The other selections are Spanish (`es`), Italian (`it`), Latin (`la`),
+German (`de`), English (`en`), Dutch (`nl`) and Portuguese (`pt`).
+Training removes accents and spaces and merges J into I and V into U,
+leaving 24 letters. [bench.py](src/bench.py) runs synthetic benchmarks.
+
+## Work with DECODE records
+
+**Research use only.** The holding archive must grant permission before
+you redistribute or publish material. Cite DECODE and the archival shelfmarks
+in publications. New accounts need document access from the DECODE team.
+
+The [client](src/decode.py) uses the Bitwarden CLI on a Unix-like system.
+With the vault unlocked, set `BW_ITEM` to the item ID for your DECODE login.
+List documents first, then fetch one transcription:
+
+```sh
+python3 -I src/decode.py list --bw-item "$BW_ITEM"
+python3 -I src/decode.py fetch --bw-item "$BW_ITEM" --categories transc --limit 1
+```
+
+The client downloads transcriptions, keys and deciphered texts one at a
+time into `data/decode/docs/`. Local books, models, records and results
+under `data/` stay out of Git.
+
 - `src/transcription.py`: parses DECODE transcription files: cipher symbols,
   `<PLAINTEXT>` answers and `<CLEARTEXT>` passages, and the ways numbers are
   written ("2 0 8 . 6 3", "4 5 2  1 9 0 7", "12.305.77,").
@@ -25,30 +113,6 @@ Tools for trying to read unsolved historical ciphers from the
 - `src/decode_images.py`: indexes DECODE's images (the image list cannot be
   filtered by record) and downloads the photos of chosen records. Same account,
   pacing and terms as `src/decode.py`.
-- `src/decode.py`: DECODE client. Logs in with a DECODE account (read from
-  Bitwarden), lists documents and downloads transcriptions, keys and deciphered
-  texts one at a time. New accounts can't open documents until the DECODE team
-  grants access. DECODE's terms: research use only; the material may not be
-  redistributed or published without permission from the archive that holds
-  each manuscript; credit DECODE and the archival shelfmarks in publications.
-
-Data (books, models, DECODE files, results) lives in `data/`, which is not
-committed.
-
-## Build and run
-
-```sh
-cargo build --release --manifest-path solver/Cargo.toml
-python3 src/pick_books.py data/catalog/pg_catalog.csv data/catalog/picked.json
-bash src/fetch_books.sh data/catalog/picked.json data/corpora
-uv run --with numpy -- python src/build_lm.py data/corpora data/lm
-solver/target/release/hsolve --lm data/lm/fr.nglm --cipher my.cipher --restarts 20 --iters 1000000
-python3 -I src/decode.py list --bw-item <bitwarden item id>
-python3 -I src/decode.py fetch --bw-item <bitwarden item id> --categories transc
-```
-
-A cipher file is whitespace-separated symbol ids (0..k-1); `-1` marks a symbol
-to skip, such as a code that stands for a whole word.
 
 ## DECODE results (December 2026)
 
@@ -76,5 +140,5 @@ agreement between restarts is the more reliable signal.
 
 ## License
 
-MIT (see `LICENSE`). This covers the code only; DECODE's material and the
-manuscripts it reproduces are under their own terms (see `src/decode.py` above).
+[MIT](LICENSE). This covers the code only; DECODE's material and the
+manuscripts it reproduces are under their own terms (see [Work with DECODE records](#work-with-decode-records)).
